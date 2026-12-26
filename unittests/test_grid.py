@@ -511,6 +511,129 @@ class grid_Tests(wtc.WidgetTestCase):
         assert Editor.calls == 1
         assert g.GetCellValue(0, 1) == '42'
 
+    def test_grid52(self):
+        # All GridOverlayOptions setters return the object itself
+        options = wx.grid.GridOverlayOptions()
+        for setter, getter, default in [
+                ('Enable', 'IsEnabled', True),
+                ('ShowSelectedCells', 'ShouldShowSelectedCells', True),
+                ('ShowCurrentCell', 'ShouldShowCurrentCell', False),
+                ('ShowWithoutFocus', 'ShouldShowWithoutFocus', True),
+                ('HighlightRowLabels', 'ShouldHighlightRowLabels', True),
+                ('HighlightColLabels', 'ShouldHighlightColLabels', True),
+                ('HighlightRowLabelsForEntireCols',
+                 'ShouldHighlightRowLabelsForEntireCols', True),
+                ('HighlightColLabelsForEntireRows',
+                 'ShouldHighlightColLabelsForEntireRows', True),
+                ('HighlightLabelsForMultipleBlocks',
+                 'ShouldHighlightLabelsForMultipleBlocks', False),
+                ]:
+            with self.subTest(setter=setter):
+                assert getattr(options, getter)() == default
+                assert getattr(options, setter)(not default) is options
+                assert getattr(options, getter)() == (not default)
+                assert getattr(options, setter)() is options
+                assert getattr(options, getter)()
+
+        assert options.Disable() is options
+        assert not options.IsEnabled()
+
+        assert not options.ShouldChangeColourWithoutFocus()
+        assert not options.GetColourWithoutFocus().IsOk()
+        assert options.ChangeColourWithoutFocus() is options
+        assert options.ShouldChangeColourWithoutFocus()
+        assert options.GetColourWithoutFocus().IsOk()
+        assert options.ChangeColourWithoutFocus('red') is options
+        assert options.GetColourWithoutFocus() == wx.RED
+        assert options.KeepColourWithoutFocus() is options
+        assert not options.ShouldChangeColourWithoutFocus()
+
+        # The temporary object must survive a chain of calls
+        options = (wx.grid.GridOverlayOptions()
+                   .ShowCurrentCell()
+                   .HighlightRowLabels(False)
+                   .ChangeColourWithoutFocus(wx.BLUE))
+        assert options.ShouldShowCurrentCell()
+        assert not options.ShouldHighlightRowLabels()
+        assert options.GetColourWithoutFocus() == wx.BLUE
+
+    def test_grid53(self):
+        g = wx.grid.Grid(self.frame)
+        g.CreateGrid(5, 5)
+        assert g.UsesOverlaySelection()
+
+        g.UseOverlaySelection(wx.grid.GridOverlayOptions().HighlightColLabels(False))
+        assert g.UsesOverlaySelection()
+        assert not g.GetOverlayOptions().ShouldHighlightColLabels()
+
+        # Changing the returned options doesn't change those of the grid
+        options = g.GetOverlayOptions().HighlightRowLabels(False)
+        assert g.GetOverlayOptions().ShouldHighlightRowLabels()
+        g.UseOverlaySelection(options)
+        assert not g.GetOverlayOptions().ShouldHighlightRowLabels()
+        assert not g.GetOverlayOptions().ShouldHighlightColLabels()
+
+        g.UseOverlaySelection(options=wx.grid.GridOverlayOptions().Disable())
+        assert not g.UsesOverlaySelection()
+
+        # Without an argument the defaults are restored
+        g.UseOverlaySelection()
+        assert g.UsesOverlaySelection()
+        assert g.GetOverlayOptions().ShouldHighlightRowLabels()
+        assert g.GetOverlayOptions().ShouldHighlightColLabels()
+
+        g.DisableOverlaySelection()
+        assert not g.UsesOverlaySelection()
+        assert not g.GetOverlayOptions().IsEnabled()
+
+        with self.assertRaises(TypeError):
+            g.UseOverlaySelection(None)
+
+    def test_grid54(self):
+        # Check the effect of the options on what the grid draws. The frame is
+        # not shown, so that the grid can't have focus.
+        frame = wx.Frame(None)
+        g = wx.grid.Grid(frame)
+        g.CreateGrid(4, 4)
+        g.SelectBlock(1, 1, 2, 2)
+        size = wx.Size(g.GetRowLabelSize() + 4 * g.GetDefaultColSize(),
+                       g.GetColLabelSize() + 4 * g.GetDefaultRowSize())
+
+        def render(options=None):
+            if options is None:
+                g.UseOverlaySelection()
+            else:
+                g.UseOverlaySelection(options)
+            bmp = wx.Bitmap(size)
+            dc = wx.MemoryDC(bmp)
+            dc.SetBackground(wx.WHITE_BRUSH)
+            dc.Clear()
+            g.Render(dc, style=wx.grid.GRID_DRAW_DEFAULT |
+                               wx.grid.GRID_DRAW_SELECTION)
+            del dc
+            return bytes(bmp.ConvertToImage().GetData())
+
+        Options = wx.grid.GridOverlayOptions
+        default = render()
+        assert render(Options()) == default
+
+        images = [
+            default,
+            render(Options().Disable()),
+            render(Options().ShowSelectedCells(False)),
+            render(Options().ChangeColourWithoutFocus(wx.RED)),
+            render(Options().HighlightRowLabels(False)),
+            render(Options().HighlightColLabels(False)),
+            render(Options().ShowWithoutFocus(False)),
+            ]
+        assert len(set(images)) == len(images)
+
+        assert g.GetOverlaySelectionColour() == g.GetSelectionBackground()
+        g.UseOverlaySelection(Options().ChangeColourWithoutFocus(wx.RED))
+        assert g.GetOverlaySelectionColour() == wx.RED
+
+        assert render() == default
+
 #---------------------------------------------------------------------------
 
 if __name__ == '__main__':

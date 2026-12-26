@@ -63,6 +63,7 @@ ITEMS  = [ 'wxGridCellCoords',
            'wxGridTableMessage',
            'wxGridStringTable',
            'wxGridSizesInfo',
+           'wxGridOverlayOptions',
 
            'wxGrid',
            'wxGridUpdateLocker',

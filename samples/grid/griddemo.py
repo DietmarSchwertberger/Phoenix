@@ -15,9 +15,11 @@ import wx
 import wx.adv
 import wx.grid
 
-# There are no predefined binders for these two events
-EVT_GRID_ROW_LABEL_SIZE = wx.PyEventBinder(wx.grid.wxEVT_GRID_ROW_LABEL_SIZE)
-EVT_GRID_COL_LABEL_SIZE = wx.PyEventBinder(wx.grid.wxEVT_GRID_COL_LABEL_SIZE)
+# wxPython 4.4.0 doesn't have the binders for these two events yet
+EVT_GRID_ROW_LABEL_SIZE = (getattr(wx.grid, "EVT_GRID_ROW_LABEL_SIZE", None) or
+                           wx.PyEventBinder(wx.grid.wxEVT_GRID_ROW_LABEL_SIZE))
+EVT_GRID_COL_LABEL_SIZE = (getattr(wx.grid, "EVT_GRID_COL_LABEL_SIZE", None) or
+                           wx.PyEventBinder(wx.grid.wxEVT_GRID_COL_LABEL_SIZE))
 
 # wxPython 4.4.0 doesn't have the options for the overlay selection yet
 HAS_OVERLAY_OPTIONS = hasattr(wx.grid, "GridOverlayOptions")
